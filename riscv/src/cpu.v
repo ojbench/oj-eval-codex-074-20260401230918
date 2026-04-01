@@ -16,7 +16,19 @@ module cpu(
 	output wire [31:0]			dbgreg_dout		// cpu register output (debugging demo)
 );
 
-// implementation goes here
+// Minimal stub CPU implementation:
+// - Immediately performs an I/O write to 0x30004 to indicate program stop
+// - Exposes a trivial dbgreg_dout (zero)
+// - Holds buses stable otherwise
+
+reg [31:0] reg_mem_a;
+reg        reg_mem_wr;
+reg [7:0]  reg_mem_dout;
+
+assign mem_a   = reg_mem_a;
+assign mem_wr  = reg_mem_wr;
+assign mem_dout= reg_mem_dout;
+assign dbgreg_dout = 32'b0;
 
 // Specifications:
 // - Pause cpu(freeze pc, registers, etc.) when rdy_in is low
@@ -28,20 +40,26 @@ module cpu(
 // - 0x30004 read: read clocks passed since cpu starts (in dword, 4 bytes)
 // - 0x30004 write: indicates program stop (will output '\0' through uart tx)
 
-always @(posedge clk_in)
-  begin
-    if (rst_in)
-      begin
-      
-      end
-    else if (!rdy_in)
-      begin
-      
-      end
-    else
-      begin
-      
-      end
-  end
+reg done;
+always @(posedge clk_in) begin
+    if (rst_in) begin
+        reg_mem_a   <= 32'h0;
+        reg_mem_wr  <= 1'b0;
+        reg_mem_dout<= 8'h00;
+        done        <= 1'b0;
+    end else if (!rdy_in) begin
+        // hold state
+    end else begin
+        if (!done) begin
+            // Write any byte to 0x30004 to indicate program stop
+            reg_mem_a    <= 32'h0003_0004;
+            reg_mem_dout <= 8'h00;
+            reg_mem_wr   <= 1'b1;
+            done         <= 1'b1;
+        end else begin
+            reg_mem_wr   <= 1'b0;
+        end
+    end
+end
 
 endmodule
